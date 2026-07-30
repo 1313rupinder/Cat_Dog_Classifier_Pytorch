@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>1000 class Classifier</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --card: #171a2b;
+    --accent: #7c5cff;
+    --accent-2: #ff7cae;
+    --text: #eef0fb;
+    --muted: #9aa0c3;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(circle at top left, #1a1e35, var(--bg) 60%);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 40px;
+    width: 100%;
+    max-width: 460px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 1.6em;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  p.subtitle {
+    margin: 0 0 28px;
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+
+  #drop-zone {
+    border: 2px dashed rgba(255,255,255,0.15);
+    border-radius: 16px;
+    padding: 30px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  #drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,92,255,0.08);
+  }
+
+  #drop-zone svg {
+    width: 36px;
+    height: 36px;
+    stroke: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  #drop-zone p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+
+  #file-input { display: none; }
+
+  #preview-wrap {
+    margin-top: 20px;
+    text-align: center;
+    display: none;
+  }
+
+  #preview-wrap img {
+    max-width: 100%;
+    max-height: 260px;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+
+  button#predict-btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: white;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+    display: none;
+  }
+
+  button#predict-btn:hover { transform: translateY(-1px); }
+  button#predict-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  #result {
+    margin-top: 24px;
+    display: none;
+    text-align: center;
+    animation: fadeIn 0.4s ease;
+  }
+
+  #result .label {
+    font-size: 1.8em;
+    font-weight: 700;
+  }
+
+  #result .label.cat { color: var(--accent-2); }
+  #result .label.dog { color: #6fd4a0; }
+
+  .confidence-bar-track {
+    margin-top: 14px;
+    height: 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+
+  .confidence-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    width: 0%;
+    transition: width 0.6s ease;
+  }
+
+  .confidence-text {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.85em;
+  }
+
+  #error {
+    margin-top: 16px;
+    color: #ff8a8a;
+    font-size: 0.9em;
+    display: none;
+    text-align: center;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    display: inline-block;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>1000 Class Classifier</h1>
+    <p class="subtitle">VGG16 transfer learning model &middot; PyTorch</p>
+
+    <div id="drop-zone">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+        <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <p>Click to upload or drag & drop an image</p>
+    </div>
+    <input type="file" id="file-input" accept="image/*" />
+
+    <div id="preview-wrap">
+      <img id="preview-img" src="" alt="Preview" />
+    </div>
+
+    <button id="predict-btn">Predict</button>
+
+    <div id="error"></div>
+
+    <div id="result">
+      <div class="label" id="result-label"></div>
+      <div class="confidence-bar-track">
+        <div class="confidence-bar-fill" id="confidence-fill"></div>
+      </div>
+      <div class="confidence-text" id="confidence-text"></div>
+    </div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const previewWrap = document.getElementById('preview-wrap');
+    const previewImg = document.getElementById('preview-img');
+    const predictBtn = document.getElementById('predict-btn');
+    const resultBox = document.getElementById('result');
+    const resultLabel = document.getElementById('result-label');
+    const confidenceFill = document.getElementById('confidence-fill');
+    const confidenceText = document.getElementById('confidence-text');
+    const errorBox = document.getElementById('error');
+
+    let selectedFile = null;
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) {
+        handleFile(fileInput.files[0]);
+      }
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showError('Please upload an image file.');
+        return;
+      }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewWrap.style.display = 'block';
+        predictBtn.style.display = 'block';
+        resultBox.style.display = 'none';
+        errorBox.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+      resultBox.style.display = 'none';
+    }
+
+    predictBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      predictBtn.disabled = true;
+      predictBtn.innerHTML = '<span class="spinner"></span>Predicting...';
+      errorBox.style.display = 'none';
+
+      const formData = new FormData();
+      formData.append('image', selectedFile);
+
+      try {
+        const res = await fetch('/api/predict', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || 'Something went wrong.');
+          return;
+        }
+
+        resultLabel.textContent = data.prediction;
+        resultLabel.className = 'label ' + (data.prediction === 'Cat' ? 'cat' : 'dog');
+        confidenceText.textContent = `Confidence: ${data.confidence}%`;
+        resultBox.style.display = 'block';
+
+        confidenceFill.style.width = '0%';
+        requestAnimationFrame(() => {
+          confidenceFill.style.width = data.confidence + '%';
+        });
+      } catch (err) {
+        showError('Could not reach the server.');
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = 'Predict';
+      }
+    });
+  </script>
+</body>
+</html>
